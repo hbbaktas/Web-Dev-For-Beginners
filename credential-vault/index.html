@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Company Credential Vault</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Shared dialog overlay -->
+  <div class="dialog-overlay" id="dialog-overlay"></div>
+
+  <!-- Credential Add/Edit Dialog -->
+  <div class="dialog" id="credential-dialog">
+    <h2 id="dialog-title">Add Credential</h2>
+    <form id="credential-form" autocomplete="off">
+      <div class="form-group">
+        <label for="field-platform">Platform</label>
+        <input type="text" id="field-platform" name="platform" placeholder="e.g. GitHub, Jira, AWS" required />
+      </div>
+      <div class="form-group">
+        <label for="field-username">Username / Email</label>
+        <input type="text" id="field-username" name="username" placeholder="user@company.com" required />
+      </div>
+      <div class="form-group">
+        <label for="field-password">Password</label>
+        <div class="password-field">
+          <input type="password" id="field-password" name="password" placeholder="Enter password" required />
+          <button type="button" class="btn-generate" id="btn-generate-password">Generate</button>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="field-url">URL</label>
+        <input type="text" id="field-url" name="url" placeholder="https://platform.com/login" />
+      </div>
+      <div class="form-group">
+        <label for="field-notes">Notes</label>
+        <textarea id="field-notes" name="notes" placeholder="Optional notes..."></textarea>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" class="btn-cancel" id="btn-cancel-dialog">Cancel</button>
+        <button type="submit" class="btn-primary">Save</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Delete Confirmation Dialog -->
+  <div class="dialog confirm-dialog" id="confirm-dialog">
+    <h2>Confirm Delete</h2>
+    <p id="confirm-message"></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn-cancel" id="btn-cancel-delete">Cancel</button>
+      <button type="button" class="btn-danger" id="btn-confirm-delete">Delete</button>
+    </div>
+  </div>
+
+  <!-- App mount point -->
+  <div id="app"></div>
+
+  <!-- Login Template -->
+  <template id="login">
+    <div class="login-container">
+      <div class="login-card">
+        <div class="login-logo">
+          <svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 2.18l7 3.12v4.7c0 4.83-3.13 9.37-7 10.82-3.87-1.45-7-5.99-7-10.82V6.3l7-3.12zM11 7v2h2V7h-2zm0 4v6h2v-6h-2z"/></svg>
+        </div>
+        <h1>Company Credential Vault</h1>
+        <p>Securely store and manage your team's login credentials. Sign in with your Microsoft Work account to access the vault.</p>
+        <div class="config-warning" id="config-warning">
+          <strong>Setup Required:</strong> No Azure AD Client ID is configured. See the README for setup instructions, or use Demo Mode to explore the app.
+        </div>
+        <button class="btn-microsoft" id="btn-sign-in">
+          <svg class="ms-icon" viewBox="0 0 21 21">
+            <rect x="1" y="1" width="9" height="9" fill="#f25022"/>
+            <rect x="11" y="1" width="9" height="9" fill="#7fba00"/>
+            <rect x="1" y="11" width="9" height="9" fill="#00a4ef"/>
+            <rect x="11" y="11" width="9" height="9" fill="#ffb900"/>
+          </svg>
+          Sign in with Microsoft
+        </button>
+        <button class="btn-demo" id="btn-demo-mode">Try Demo Mode</button>
+      </div>
+    </div>
+  </template>
+
+  <!-- Vault Template -->
+  <template id="vault">
+    <div class="vault-container">
+      <header class="vault-header">
+        <div class="vault-title">
+          <div class="vault-icon">
+            <svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 2.18l7 3.12v4.7c0 4.83-3.13 9.37-7 10.82-3.87-1.45-7-5.99-7-10.82V6.3l7-3.12z"/></svg>
+          </div>
+          <h1>Credential Vault</h1>
+        </div>
+        <div class="vault-user">
+          <div class="user-info">
+            <div class="user-name" id="user-display-name"></div>
+            <div class="user-email" id="user-email"></div>
+          </div>
+          <button class="btn-logout" id="btn-logout">Sign Out</button>
+        </div>
+      </header>
+
+      <div class="vault-toolbar">
+        <div class="search-wrapper">
+          <svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+          <input type="text" class="search-input" id="search-input" placeholder="Search credentials..." />
+        </div>
+        <div class="toolbar-actions">
+          <button class="btn-primary" id="btn-add-credential">+ Add Credential</button>
+          <button class="btn-secondary" id="btn-export" title="Export vault backup">Export</button>
+          <button class="btn-secondary" id="btn-import" title="Import vault backup">Import</button>
+          <input type="file" id="import-file-input" accept=".json" style="display:none" />
+        </div>
+      </div>
+
+      <div class="empty-state" id="empty-state">
+        <svg viewBox="0 0 24 24"><path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm0 2.18l7 3.12v4.7c0 4.83-3.13 9.37-7 10.82-3.87-1.45-7-5.99-7-10.82V6.3l7-3.12z"/></svg>
+        <p>No credentials stored yet. Click "Add Credential" to get started.</p>
+      </div>
+
+      <div class="credentials-list" id="credentials-list"></div>
+    </div>
+  </template>
+
+  <!-- Credential Card Template -->
+  <template id="credential-card">
+    <div class="credential-card">
+      <div class="card-icon"></div>
+      <div class="card-details">
+        <div class="card-platform"></div>
+        <div class="card-meta">
+          <span class="card-username"></span>
+          <span>&middot;</span>
+          <span class="card-password"></span>
+          <span>&middot;</span>
+          <span class="card-updated"></span>
+        </div>
+        <a class="card-url" target="_blank" rel="noopener noreferrer"></a>
+        <div class="card-notes"></div>
+      </div>
+      <div class="card-actions">
+        <button class="btn-copy-username" title="Copy username">User</button>
+        <button class="btn-toggle-password" aria-label="Show password">Show</button>
+        <button class="btn-copy-password" title="Copy password">Copy</button>
+        <button class="btn-edit" title="Edit credential">Edit</button>
+        <button class="btn-delete" title="Delete credential">Delete</button>
+      </div>
+    </div>
+  </template>
+
+  <!-- Scripts -->
+  <script src="https://alcdn.msauth.net/browser/3.10.0/js/msal-browser.min.js"></script>
+  <script src="crypto.js"></script>
+  <script src="store.js"></script>
+  <script src="auth.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
